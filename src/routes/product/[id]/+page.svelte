@@ -8,6 +8,7 @@
 	import Routine from '$lib/Routine.svelte';
 	import LineCompare from '$lib/LineCompare.svelte';
 	import { cloudCat } from '$lib/patterns.js';
+	import { track, gaItem, ecommerce } from '$lib/track.js';
 
 	let { data } = $props();
 	let p = $derived(catalog.items.find((x) => x.id === data.id));
@@ -48,6 +49,21 @@
 	let mainSrc = $derived(blobSrc(color?.image) ?? imageSrc(p));
 
 	const toItems = () => document.getElementById('items')?.scrollIntoView({ behavior: 'smooth' });
+
+	// GA4: 상세 보기 (상품마다 한 번, 불러오기가 끝난 뒤)
+	let viewed = null;
+	$effect(() => {
+		if (!p || loading || viewed === p.id) return;
+		viewed = p.id;
+		track('view_item', { ecommerce: ecommerce([gaItem(p)]) });
+	});
+	// GA4: 구매하기 클릭 (결제는 아직 없어요)
+	function buy() {
+		const it = gaItem(p, { quantity: 1, ...(color ? { item_variant: color.name } : {}) });
+		track('begin_checkout', { ecommerce: ecommerce([it]) });
+		toast = '구매는 출시 후에 열려요. 조금만 기다려 주세요!';
+		setTimeout(() => (toast = ''), 3000);
+	}
 </script>
 
 <svelte:head><title>{p ? p.name : '상품'} · JAME</title></svelte:head>
@@ -173,7 +189,7 @@
 				</div>
 			{:else}
 			<div class="actions">
-				<button type="button" class="btn solid" disabled>구매하기</button>
+				<button type="button" class="btn solid" onclick={buy}>구매하기</button>
 				{#if isKit || hasParts}
 					<button type="button" class="btn sub" onclick={toItems}>구성품 보기</button>
 				{:else}
@@ -261,7 +277,7 @@
 		<section class="block">
 			<h2 class="section-title">함께 준비하는 구성품</h2>
 			<ul class="related">
-				{#each related as r, i (r.id)}<li><ProductCard p={r} index={i} /></li>{/each}
+				{#each related as r, i (r.id)}<li><ProductCard p={r} index={i} list="함께 보면 좋은 상품" /></li>{/each}
 			</ul>
 		</section>
 	{/if}

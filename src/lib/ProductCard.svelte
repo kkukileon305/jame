@@ -2,10 +2,13 @@
 	import CatArt from './CatArt.svelte';
 	import { formatPrice, poseOf } from './products.js';
 	import { imageSrc } from './catalog.svelte.js';
-	let { p, index = 0 } = $props();
+	import { track, gaItem, ecommerce } from './track.js';
+	let { p, index = 0, list = '전체 상품' } = $props();
+	const onSelect = () =>
+		track('select_item', { item_list_name: list, ecommerce: { item_list_name: list, ...ecommerce([gaItem(p, { index, item_list_name: list })]) } });
 </script>
 
-<a class="card" href="#/product/{p.id}">
+<a class="card" href="#/product/{p.id}" onclick={onSelect}>
 	<!-- 카드: 흰색 또는 Lavender Mist -->
 	<div class="art" class:mist={index % 2 === 1} class:photo={p.image}>
 		{#if p.image}

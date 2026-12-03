@@ -7,6 +7,7 @@
 	import ProductCard from '$lib/ProductCard.svelte';
 	import Routine from '$lib/Routine.svelte';
 	import LineCompare from '$lib/LineCompare.svelte';
+	import { track, gaItem, ecommerce } from '$lib/track.js';
 
 	// 숨긴 단품은 메인에서 빼고, 편집하는 사람에게만 '단품방지' 버튼으로 보여줘요
 	const HIDDEN = '단품방지';
@@ -41,7 +42,22 @@
 		} catch {}
 	});
 
-	function show(cat) {
+	// GA4: 상품 목록 노출 (불러오기가 끝난 뒤, 칩을 바꿀 때마다 한 번)
+	let lastList = '';
+	$effect(() => {
+		if (catalog.status === 'idle' || catalog.status === 'loading') return;
+		const key = `${active}|${list.map((p) => p.id).join(',')}`;
+		if (key === lastList) return;
+		lastList = key;
+		const name = active === '전체' ? '전체 상품' : active;
+		track('view_item_list', {
+			item_list_name: name,
+			ecommerce: { item_list_name: name, ...ecommerce(list.map((p, i) => gaItem(p, { index: i, item_list_name: name }))) }
+		});
+	});
+
+	function show(cat, label) {
+		track('select_promotion', { promotion_id: 'hero', promotion_name: '첫 화면', creative_slot: label, ecommerce: { promotion_id: 'hero', promotion_name: '첫 화면', creative_slot: label, items: [] } });
 		active = cat;
 		document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' });
 	}
@@ -57,8 +73,8 @@
 			<h1>낯선 방도 내 방처럼,<br />오늘 밤은 푹 자요</h1>
 			<p>JAME는 소리 내 읽으면 ‘잠에’예요. 여행 가방에 내 방 같은 밤을 담아 드릴게요.</p>
 			<div class="cta">
-				<button type="button" class="btn inv" onclick={() => show('키트')}>구매하기</button>
-				<button type="button" class="btn sub" onclick={() => show('전체')}>구성품 보기</button>
+				<button type="button" class="btn inv" onclick={() => show('키트', '구매하기')}>구매하기</button>
+				<button type="button" class="btn sub" onclick={() => show('전체', '구성품 보기')}>구성품 보기</button>
 			</div>
 		</div>
 		<div class="mark">
@@ -94,7 +110,7 @@
 	{#if list.length}
 		<ul class="grid">
 			{#each list as p, i (p.id)}
-				<li><ProductCard {p} index={i} /></li>
+				<li><ProductCard {p} index={i} list={active === '전체' ? '전체 상품' : active} /></li>
 			{/each}
 		</ul>
 	{:else}

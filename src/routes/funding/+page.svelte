@@ -5,6 +5,11 @@
 	import { moonCatNight } from '$lib/patterns.js';
 	import CatArt from '$lib/CatArt.svelte';
 	import Routine from '$lib/Routine.svelte';
+	import { onMount } from 'svelte';
+	import { track, gaItem, ecommerce } from '$lib/track.js';
+
+	const PROMO = { promotion_id: 'funding-2026', promotion_name: 'JAME 단잠 키트 펀딩' };
+	onMount(() => track('view_promotion', { ...PROMO, ecommerce: { ...PROMO, items: [] } }));
 
 	// 화면 확인용 예시 수치 (실제 펀딩 데이터가 아니에요)
 	const project = {
@@ -43,13 +48,37 @@
 	let total = $derived((reward ? reward.price * qty : 0) + extraNum);
 	let minOk = $derived(picked === 'none' ? extraNum >= 1000 : !!reward);
 
+	const rewardName = (id) => (id === 'none' ? '리워드 없이 후원' : rewards.find((r) => r.id === id)?.name ?? id);
+
 	function pick(id) {
 		picked = picked === id ? null : id;
 		qty = 1;
 		notice = '';
+		if (picked) {
+			const r = picked === 'none' ? null : rewards.find((x) => x.id === picked);
+			track('select_reward', {
+				...PROMO,
+				reward_id: picked,
+				reward_name: rewardName(picked),
+				value: r?.price ?? 0,
+				currency: 'KRW',
+				ecommerce: ecommerce(r ? [gaItem(r, { quantity: 1 })] : [], r?.price ?? 0)
+			});
+		}
 	}
 	function back() {
 		notice = minOk ? '후원 결제는 아직 준비 중이에요. 펀딩이 열리면 바로 알려드릴게요.' : '';
+		if (!minOk) return;
+		track('pledge_click', {
+			...PROMO,
+			reward_id: picked,
+			reward_name: rewardName(picked),
+			quantity: reward ? qty : 0,
+			extra_amount: extraNum,
+			value: total,
+			currency: 'KRW',
+			ecommerce: ecommerce(reward ? [gaItem(reward, { quantity: qty })] : [], total)
+		});
 	}
 	const toRewards = () => document.getElementById('rewards')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 </script>
