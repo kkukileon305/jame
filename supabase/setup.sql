@@ -24,12 +24,12 @@ create table if not exists public.shared (
 
 -- ③ 관리자 확인 함수 (로그인한 이메일이 admins에 있으면 true)
 create or replace function public.is_admin() returns boolean
-language sql stable security definer set search_path = public as $$
+language sql stable security definer set search_path = public as $fn$
   select exists (
     select 1 from public.admins
     where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
   );
-$$;
+$fn$;
 grant execute on function public.is_admin() to anon, authenticated;
 
 -- ④ 보안 규칙(RLS): 누구나 읽기, 관리자만 쓰기
@@ -50,10 +50,10 @@ create policy "shared admin write" on public.shared for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
 -- ⑤ 실시간 반영 (다른 사람이 고치면 바로 보이게)
-do $$ begin
+do $rt$ begin
   begin alter publication supabase_realtime add table public.products; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.shared; exception when duplicate_object then null; end;
-end $$;
+end $rt$;
 
 -- ⑥ 사진 저장소(버킷): 공개 읽기, 관리자만 올리기·지우기. 장당 5MB, 이미지 파일만
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
