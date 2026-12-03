@@ -22,9 +22,20 @@
 	let path = $derived(page.route.id === '/product/[id]' ? '/' : page.route.id);
 
 	// GA4 페이지뷰: 해시 주소가 바뀔 때마다 (#/funding → /funding)
+	// 보고서에 보이는 이름은 짧게: 메인 / 상품: 귀마개 + 케이스 / 펀딩 / 브랜드 이야기
+	const PAGE_NAMES = { '/': '메인', '/funding': '펀딩', '/about': '브랜드 이야기', '/export': '사진 내보내기' };
+	function gaTitle(path) {
+		if (PAGE_NAMES[path]) return PAGE_NAMES[path];
+		const m = path.match(/^\/product\/(.+)$/);
+		if (m) {
+			const p = catalog.items.find((x) => x.id === decodeURIComponent(m[1]));
+			return '상품: ' + (p ? p.name.replace(/^JAME\s+/, '') : m[1]);
+		}
+		return path;
+	}
 	afterNavigate(() => {
 		const path = '/' + (location.hash.replace(/^#\/?/, '').split('?')[0] || '');
-		setTimeout(() => trackPage(path), 0); // 제목(<title>)이 바뀐 뒤 보내요
+		setTimeout(() => trackPage(path, gaTitle(path)), 0);
 	});
 
 	onMount(() => {
