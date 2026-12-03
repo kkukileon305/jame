@@ -63,7 +63,7 @@
 	}
 </script>
 
-<svelte:head><title>JAME · 잠에 · Sleep Ritual Kit</title></svelte:head>
+<svelte:head><title>JAME 잠에 | 여행용 숙면 키트</title></svelte:head>
 
 <!-- 1 첫 화면: 달 위 고양이 + 슬로건 + 구매 버튼 -->
 <section class="hero" style:--pat={moonCatNight()}>
