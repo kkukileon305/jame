@@ -1,15 +1,26 @@
-// GA4 이벤트를 GTM dataLayer로 보내요.
-// GTM에서 "맞춤 이벤트" 트리거(이벤트 이름) + GA4 이벤트 태그로 받아요.
-// 전자상거래 이벤트는 ecommerce 객체를 함께 보내요 (GA4 태그에서 "전자상거래 데이터 전송" 켜기).
+// GA4 이벤트를 gtag로 바로 보내요 (측정 ID는 src/app.html의 gtag.js 설정).
+// 전자상거래 값(items, value, currency)은 GA4 형식 그대로 함께 보내요.
 import { isSet } from './products.js';
 
+export const GA_ID = 'G-M2SQLWTZLT';
+
 export function track(event, params = {}) {
-	if (typeof window === 'undefined') return;
+	if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;
 	try {
-		window.dataLayer = window.dataLayer || [];
-		// 이전 이벤트의 ecommerce 값이 섞이지 않게 비워요 (GA4 권장)
-		if (params.ecommerce) window.dataLayer.push({ ecommerce: null });
-		window.dataLayer.push({ event, ...params });
+		const { ecommerce: ec, ...rest } = params;
+		window.gtag('event', event, { ...rest, ...(ec ?? {}) });
+	} catch {}
+}
+
+// 해시 주소(#/funding)를 페이지 경로(/funding)로 바꿔 페이지뷰를 보내요
+export function trackPage(path, title) {
+	if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;
+	try {
+		window.gtag('event', 'page_view', {
+			page_location: location.origin + path,
+			page_path: path,
+			page_title: title || document.title
+		});
 	} catch {}
 }
 

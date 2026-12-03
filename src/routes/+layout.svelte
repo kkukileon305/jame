@@ -2,6 +2,8 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
+	import { trackPage } from '$lib/track.js';
 	import Logo from '$lib/Logo.svelte';
 	import Countdown from '$lib/Countdown.svelte';
 	import CodeChip from '$lib/CodeChip.svelte';
@@ -18,6 +20,12 @@
 
 	let { children } = $props();
 	let path = $derived(page.route.id === '/product/[id]' ? '/' : page.route.id);
+
+	// GA4 페이지뷰: 해시 주소가 바뀔 때마다 (#/funding → /funding)
+	afterNavigate(() => {
+		const path = '/' + (location.hash.replace(/^#\/?/, '').split('?')[0] || '');
+		setTimeout(() => trackPage(path), 0); // 제목(<title>)이 바뀐 뒤 보내요
+	});
 
 	onMount(() => {
 		startCatalog();
