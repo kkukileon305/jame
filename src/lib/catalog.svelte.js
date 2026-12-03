@@ -22,7 +22,8 @@ const inClaude = () => typeof window !== 'undefined' && typeof window.claude?.us
 let db = null;
 let started = false;
 
-const okId = (v) => (typeof v === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(v) ? v : null);
+// 사진 id: Claude 저장소 id, 또는 Supabase 파일 이름(abc.jpg)
+const okId = (v) => (typeof v === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$/.test(v) && !v.includes('..') ? v : null);
 const okHex = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : '#626788');
 export const MAX_COLORS = 12;
 export const MAX_PARTS = 20;

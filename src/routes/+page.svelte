@@ -73,6 +73,7 @@
 		<div class="head-r">
 			<p class="muted">최근 등록순으로 보여드려요.</p>
 			{#if editable}
+				{#if catalog.backend === 'claude'}<a class="btn sub add" href="#/export">사진 내보내기</a>{/if}
 				<button type="button" class="btn solid add" onclick={() => form.open()}>+ 상품 추가</button>
 			{/if}
 		</div>
