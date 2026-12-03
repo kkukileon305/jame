@@ -27,7 +27,9 @@
 	let confirmDel = $state(false);
 	let blocked = $state(false); // 권한이 없어서 안내만 보여줄 때
 	let blockedWhy = $derived(
-		catalog.source !== 'db'
+		catalog.backend === 'supabase'
+			? '관리자 계정으로 로그인해야 상품을 추가하거나 고칠 수 있어요.'
+			: catalog.source !== 'db'
 			? 'Claude에 로그인한 상태에서 이 링크를 열어야 상품을 추가하거나 고칠 수 있어요.'
 			: '지금 공유 권한이 ‘보기’라서 상품을 추가하거나 고칠 수 없어요.'
 	);

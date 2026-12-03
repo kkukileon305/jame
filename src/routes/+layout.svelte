@@ -7,7 +7,14 @@
 	import CodeChip from '$lib/CodeChip.svelte';
 	import { moonCatNight } from '$lib/patterns.js';
 	import { startThemeClock, cycleTheme, theme, CHOICE_LABEL } from '$lib/theme.svelte.js';
-	import { startCatalog } from '$lib/catalog.svelte.js';
+	import { startCatalog, catalog } from '$lib/catalog.svelte.js';
+	import { auth, signOut } from '$lib/supa.svelte.js';
+	import AuthDialog from '$lib/AuthDialog.svelte';
+
+	let authDlg = $state();
+	// Claude 아티팩트 안에서는 Claude 권한을 쓰니까 로그인 버튼은 모양만 있어요
+	const authOn = () => catalog.backend === 'supabase';
+	const openAuth = (m) => authOn() && authDlg?.open(m);
 
 	let { children } = $props();
 	let path = $derived(page.route.id === '/product/[id]' ? '/' : page.route.id);
@@ -56,11 +63,18 @@
 				</svg>
 				<span>{CHOICE_LABEL[theme.choice]}</span>
 			</button>
-			<button type="button" class="btn sub">로그인</button>
-			<button type="button" class="btn solid">회원가입</button>
+			{#if catalog.backend === 'supabase' && auth.email}
+				<span class="who" title={auth.email}>{auth.isAdmin ? '관리자' : auth.email.split('@')[0]}</span>
+				<button type="button" class="btn sub" onclick={signOut}>로그아웃</button>
+			{:else}
+				<button type="button" class="btn sub" onclick={() => openAuth('login')}>로그인</button>
+				<button type="button" class="btn solid" onclick={() => openAuth('signup')}>회원가입</button>
+			{/if}
 		</div>
 	</div>
 </header>
+
+<AuthDialog bind:this={authDlg} />
 
 <main>
 	{@render children()}
@@ -299,5 +313,14 @@
 		.menu a[aria-current='page'] {
 			border-bottom-color: var(--brand);
 		}
+	}
+	.who {
+		max-width: 9em;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 14px;
+		color: var(--ink-soft);
+		padding: 0 4px;
 	}
 </style>

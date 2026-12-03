@@ -1,6 +1,9 @@
-// 상품 목록 저장소: 공유 데이터베이스(claude.use("db"))가 있으면 그걸 쓰고,
-// 없으면(로그아웃·다른 곳에 배포) products.js의 기본 목록을 보여줘요.
+// 상품 목록 저장소
+// - Claude 아티팩트 안: 공유 데이터베이스(claude.use("db"))
+// - 그 밖(Vercel 등): Supabase
+// - 둘 다 안 되면 products.js의 기본 목록
 import { seedProducts, POSES } from './products.js';
+import { supaDb, supaAssets, supaImage, startAuth } from './supa.svelte.js';
 
 // 최근 등록순: order(등록 시각)가 큰 것부터. 수정해도 order는 그대로라 순서가 바뀌지 않아요.
 const byRecent = (a, b) => (b.order ?? 0) - (a.order ?? 0);
@@ -10,8 +13,11 @@ export const catalog = $state({
 	source: 'local', // 'local' | 'db'
 	status: 'idle', // idle | loading | ready | slow | error
 	canWrite: false,
-	note: ''
+	note: '',
+	backend: 'none' // 'claude' | 'supabase' | 'none'
 });
+
+const inClaude = () => typeof window !== 'undefined' && typeof window.claude?.use === 'function';
 
 let db = null;
 let started = false;
@@ -71,11 +77,12 @@ function normalize(id, d = {}) {
 }
 
 // 업로드한 사진은 id만 저장하고 /_blob/<id> 로 보여줘요
-export const imageSrc = (p) => (p?.image ? '/_blob/' + p.image : null);
-export const blobSrc = (id) => (id ? '/_blob/' + id : null);
+export const blobSrc = (id) => (!id ? null : catalog.backend === 'supabase' ? supaImage(id) : '/_blob/' + id);
+export const imageSrc = (p) => blobSrc(p?.image);
 
 let assetsP = null;
 export function getAssets() {
+	if (catalog.backend === 'supabase') return Promise.resolve(catalog.canWrite ? supaAssets : null);
 	const use = window.claude?.use;
 	if (typeof use !== 'function') return Promise.resolve(null);
 	assetsP ??= use('assets').catch(() => null);
@@ -117,8 +124,9 @@ export async function uploadImage(file) {
 export async function startCatalog() {
 	if (started) return;
 	started = true;
-	const use = window.claude?.use;
-	if (typeof use !== 'function') return;
+	if (!inClaude()) return startSupabase();
+	const use = window.claude.use;
+	catalog.backend = 'claude';
 
 	let d = null,
 		u = null;
@@ -139,14 +147,25 @@ export async function startCatalog() {
 	}
 	// null = 플랫폼이 알려주지 않음 → 버튼은 보여주고, 저장이 거절되면 그때 막아요
 	catalog.canWrite = w !== false;
+	listen();
+}
 
+function startSupabase() {
+	db = supaDb;
+	catalog.backend = 'supabase';
+	catalog.status = 'loading';
+	catalog.canWrite = false; // 관리자로 로그인하면 열려요
+	startAuth((isAdmin) => (catalog.canWrite = isAdmin));
+	listen();
+}
+
+function listen() {
 	const timer = setTimeout(() => {
 		if (catalog.status === 'loading') {
 			catalog.status = 'slow';
 			catalog.note = '공유 상품 데이터를 아직 불러오지 못했어요. 기본 목록을 보여드리고 있어요.';
 		}
 	}, 10000);
-
 	watchShared();
 	db.collection('products')
 		.orderBy('order', 'desc')
@@ -187,7 +206,7 @@ function watchShared() {
 
 export async function saveCode(value) {
 	if (!/^\d{4}$/.test(value)) throw new SaveError('숫자 4자리로 적어 주세요.');
-	if (!db) throw new SaveError('지금은 저장할 수 없어요. Claude에 로그인한 상태에서 열어 주세요.');
+	if (!db) throw new SaveError('지금은 저장할 수 없어요. 관리자로 로그인해 주세요.');
 	try {
 		await db.collection('shared').doc('code').set({ value, updatedAt: new Date().toISOString() });
 		shared.code = value;
@@ -200,7 +219,7 @@ export class SaveError extends Error {}
 
 // 상품 저장 (id가 없으면 새로 추가). 필수: category, name
 export async function saveProduct(id, fields) {
-	if (!db) throw new SaveError('지금은 저장할 수 없어요. Claude에 로그인한 상태에서 열어 주세요.');
+	if (!db) throw new SaveError('지금은 저장할 수 없어요. 관리자로 로그인해 주세요.');
 	const category = str(fields.category, 30);
 	const name = str(fields.name, 60);
 	if (!category || !name) throw new SaveError('카테고리와 상품 이름은 꼭 적어 주세요.');
@@ -237,7 +256,11 @@ function writeError(e) {
 		const code = e?.code;
 		if (code === 'invalid_argument') {
 			catalog.canWrite = false;
-			return new SaveError('권한이 없어요. 링크 공유 권한이 "보기"라면 저장하거나 지울 수 없어요.');
+			return new SaveError(
+				catalog.backend === 'supabase'
+					? '권한이 없어요. 관리자 계정으로 로그인해 주세요.'
+					: '권한이 없어요. 링크 공유 권한이 "보기"라면 저장하거나 지울 수 없어요.'
+			);
 		}
 		if (code === 'quota_exceeded') return new SaveError('저장 공간이 가득 찼어요. 상품을 정리한 뒤 다시 시도해 주세요.');
 		if (code === 'resource_exhausted') return new SaveError('잠깐 너무 많이 저장했어요. 조금 뒤에 다시 시도해 주세요.');
@@ -247,7 +270,7 @@ function writeError(e) {
 
 // 상품 삭제 (올린 사진 파일은 저장소에 남아요)
 export async function deleteProduct(id) {
-	if (!db) throw new SaveError('지금은 지울 수 없어요. Claude에 로그인한 상태에서 열어 주세요.');
+	if (!db) throw new SaveError('지금은 지울 수 없어요. 관리자로 로그인해 주세요.');
 	try {
 		await db.collection('products').doc(id).delete();
 	} catch (e) {
