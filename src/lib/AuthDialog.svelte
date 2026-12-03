@@ -1,6 +1,8 @@
 <script>
-	// 로그인·회원가입 (Supabase). 관리자 명단(admins)에 있는 이메일만 상품을 고칠 수 있어요.
+	// 로그인 (Supabase). 관리자 명단(admins)에 있는 이메일만 상품을 고칠 수 있어요.
+	// 회원가입은 아직 막아 뒀어요 (SIGNUP_OPEN = true 로 열 수 있어요)
 	import { signIn, signUp } from '$lib/supa.svelte.js';
+	const SIGNUP_OPEN = false;
 
 	let dlg;
 	let mode = $state('login'); // 'login' | 'signup'
@@ -24,6 +26,7 @@
 		err = '';
 		if (!/^\S+@\S+\.\S+$/.test(email)) return (err = '이메일을 확인해 주세요.');
 		if (password.length < 6) return (err = '비밀번호는 6자 이상으로 적어 주세요.');
+		if (mode === 'signup' && !SIGNUP_OPEN) return;
 		busy = true;
 		try {
 			if (mode === 'login') {
@@ -46,7 +49,10 @@
 	<form onsubmit={submit} novalidate>
 		<h2 id="auth-title">{mode === 'login' ? '로그인' : '회원가입'}</h2>
 
-		{#if done}
+		{#if mode === 'signup' && !SIGNUP_OPEN}
+			<p class="done" role="status">회원가입은 아직 준비 중이에요. 오픈하면 바로 알려드릴게요.</p>
+			<button type="button" class="btn solid" onclick={close}>확인</button>
+		{:else if done}
 			<p class="done" role="status">{done}</p>
 			<button type="button" class="btn solid" onclick={() => ((mode = 'login'), (done = ''))}>로그인하러 가기</button>
 		{:else}
@@ -69,7 +75,7 @@
 			<button type="submit" class="btn solid" disabled={busy}>
 				{busy ? '잠시만요…' : mode === 'login' ? '로그인' : '가입하기'}
 			</button>
-			<p class="swap">
+			<p class="swap" hidden={!SIGNUP_OPEN}>
 				{#if mode === 'login'}
 					처음이신가요? <button type="button" onclick={() => ((mode = 'signup'), (err = ''))}>회원가입</button>
 				{:else}
